@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { PauseMenuButton } from './PauseMenuButton';
 
+// PauseMenuScene에 표시되는 버튼 목록 패널. 방향키로 이동, Enter로 확정하는
+// 키보드 탐색 상태(selectedIndex)를 관리한다.
 export interface PauseMenuButtonDef {
   label: string;
   onActivate: () => void;
@@ -26,6 +28,7 @@ export class PauseMenuUI extends Phaser.GameObjects.Container {
   constructor(scene: Phaser.Scene, config: PauseMenuUIConfig) {
     super(scene, config.x, config.y);
 
+    // 버튼 개수에 맞춰 패널 높이를 동적으로 계산한다.
     const buttonCount = config.buttons.length;
     const panelHeight =
       TOP_PADDING + buttonCount * BUTTON_HEIGHT + (buttonCount - 1) * BUTTON_GAP + BOTTOM_PADDING;
@@ -55,6 +58,7 @@ export class PauseMenuUI extends Phaser.GameObjects.Container {
         height: BUTTON_HEIGHT,
         label: def.label,
         onActivate: def.onActivate,
+        // 마우스로 버튼 위에 올리면 키보드 선택 인덱스도 그 버튼으로 이동시킨다.
         onHover: () => this.selectIndex(index),
       });
       this.add(button);
@@ -73,6 +77,7 @@ export class PauseMenuUI extends Phaser.GameObjects.Container {
     this.buttons[this.selectedIndex].setSelected(true);
   }
 
+  // 방향키 입력을 받아 선택 인덱스를 순환 이동시킨다(맨 끝에서 반대쪽으로 넘어감).
   moveSelection(delta: number): void {
     const count = this.buttons.length;
     const next = (this.selectedIndex + delta + count) % count;

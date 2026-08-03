@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 
+// PauseMenuUI를 구성하는 개별 버튼. 마우스 클릭과 키보드(방향키+Enter) 선택을 모두 지원한다.
 export interface PauseMenuButtonConfig {
   x: number;
   y: number;
@@ -43,12 +44,14 @@ export class PauseMenuButton extends Phaser.GameObjects.Container {
     this.add([this.background, this.label]);
     this.setSize(width, height);
 
+    // 마우스 오버 시 키보드 탐색 인덱스도 함께 옮겨주기 위해 onHover 콜백을 연결한다.
     this.background.on('pointerover', () => config.onHover?.());
     this.background.on('pointerdown', () => this.onActivate());
 
     scene.add.existing(this);
   }
 
+  // 현재 키보드로 선택된 버튼인지 여부에 따라 테두리/글자색을 강조한다.
   setSelected(selected: boolean): void {
     this.selected = selected;
     this.background.setStrokeStyle(selected ? 3 : 2, selected ? SELECTED_STROKE_COLOR : IDLE_STROKE_COLOR);

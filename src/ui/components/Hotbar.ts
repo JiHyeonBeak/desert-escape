@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { InventoryItem } from '../../system/InventoryManager';
 
+// 화면 하단의 인벤토리 슬롯 바. 인벤토리 아이템을 슬롯 개수만큼 순서대로 보여준다.
 export interface HotbarConfig {
   x: number;
   y: number;
@@ -25,6 +26,7 @@ export class Hotbar extends Phaser.GameObjects.Container {
     const slotSize = config.slotSize ?? 48;
     this.slotCount = config.slotCount ?? 8;
 
+    // 슬롯들을 컨테이너 기준 가운데 정렬로 배치하기 위한 시작 x 좌표 계산.
     const gap = 6;
     const totalWidth = this.slotCount * slotSize + (this.slotCount - 1) * gap;
     const startX = -totalWidth / 2 + slotSize / 2;
@@ -49,6 +51,7 @@ export class Hotbar extends Phaser.GameObjects.Container {
       this.add(itemLabel);
       this.itemLabels.push(itemLabel);
 
+      // 슬롯 좌상단에 표시되는 단축키 번호(1~slotCount).
       const indexTag = scene.add
         .text(slotX - slotSize / 2 + 4, -slotSize / 2 + 2, `${i + 1}`, {
           fontSize: '10px',
@@ -64,6 +67,7 @@ export class Hotbar extends Phaser.GameObjects.Container {
     this.highlightSlot(0);
   }
 
+  // UIEvent.InventoryChanged 구독 콜백으로 연결되어, 인벤토리가 바뀔 때마다 호출된다.
   setItems(items: InventoryItem[]): void {
     for (let i = 0; i < this.slotCount; i++) {
       const item = items[i];
@@ -72,6 +76,7 @@ export class Hotbar extends Phaser.GameObjects.Container {
     }
   }
 
+  // 선택 중인 슬롯의 테두리를 되돌리고, 새 슬롯을 강조 색으로 표시한다.
   highlightSlot(index: number): void {
     if (index < 0 || index >= this.slotCount) return;
     this.slots[this.selectedIndex]?.setStrokeStyle(2, SLOT_BORDER_COLOR);

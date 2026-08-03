@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SaveManager } from '../system/SaveManager';
 
+// 타이틀 화면. 새 게임 시작 또는 저장된 게임 이어하기를 선택한다.
 export class MenuScene extends Phaser.Scene {
   constructor() {
     super({ key: 'MenuScene' });
@@ -30,6 +31,7 @@ export class MenuScene extends Phaser.Scene {
 
     startButton.on('pointerdown', () => this.scene.start('DesertScene'));
 
+    // 저장된 데이터가 있을 때만 이어하기 버튼을 보여준다.
     if (SaveManager.hasSave()) {
       const continueButton = this.add
         .text(width / 2, height / 2 + 64, 'Continue', {

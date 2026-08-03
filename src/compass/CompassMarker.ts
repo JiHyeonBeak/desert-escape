@@ -11,10 +11,9 @@ export interface CompassMarkerConfig {
 }
 
 /**
- * A single navigable point of interest (oasis, quest objective, NPC,
- * waypoint, treasure, ...). Plain data + minimal mutators — no Phaser
- * dependency, no rendering. CompassComponent decides how an icon/color
- * actually gets drawn.
+ * 나침반에 표시될 관심 지점(오아시스, 퀘스트 목표, NPC, 웨이포인트, 보물 등)
+ * 하나를 나타내는 순수 데이터 + 최소한의 setter. Phaser에 의존하지 않고
+ * 렌더링도 하지 않는다 — 아이콘/색을 실제로 어떻게 그릴지는 CompassComponent가 결정한다.
  */
 export class CompassMarker {
   readonly id: string;

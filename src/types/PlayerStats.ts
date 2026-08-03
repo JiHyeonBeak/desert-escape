@@ -27,13 +27,13 @@ const MAX_STAT_KEY: Record<PlayerStatId, keyof PlayerStatBlock> = {
 };
 
 /**
- * Owns a single Player instance's HP/Water/Stamina. Deliberately
- * instance-scoped rather than a singleton, so multiple Player instances
- * (future multiplayer) never share state through a shared global.
+ * Player 인스턴스 하나의 HP/물/스태미나를 소유한다. 싱글턴이 아니라 의도적으로
+ * 인스턴스 스코프로 만들어서, 여러 Player 인스턴스(미래의 멀티플레이어)가
+ * 하나의 전역 상태를 공유해 서로 값을 덮어쓰는 일이 없게 한다.
  *
- * Generic over PlayerStatId instead of exposing setHp/setWater/setStamina
- * trios: adding a new stat later only extends PlayerStatBlock + this map,
- * not three new methods.
+ * setHp/setWater/setStamina 세 벌을 따로 노출하는 대신 PlayerStatId로
+ * 제네릭하게 처리한다: 나중에 스탯을 하나 추가할 때 PlayerStatBlock과 이 맵만
+ * 확장하면 되고, 메서드를 세 개씩 늘릴 필요가 없다.
  */
 export class PlayerStatsController {
   private readonly stats: PlayerStatBlock;
@@ -64,6 +64,7 @@ export class PlayerStatsController {
     return { ...this.stats };
   }
 
+  // 값이 바뀔 때마다 UI에 알려 HUD 게이지가 즉시 갱신되게 한다.
   private emitChange(): void {
     EventBus.emit(UIEvent.StatsChanged, this.getSnapshot());
   }

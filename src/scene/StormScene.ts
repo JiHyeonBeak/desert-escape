@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Player } from '../object/Player';
+import { PlayerManager } from '../managers/PlayerManager';
 import { SandPile } from '../object/SandPile';
 import { WeatherManager } from '../system/WeatherManager';
 import { GameState } from '../system/GameState';
@@ -7,8 +7,12 @@ import { Popup } from '../ui/Popup';
 import { ensureOverlayScenes } from '../system/OverlayScenes';
 import { emitPlayerCompassState } from '../compass/CompassEvents';
 
+const PLAYER_WALK_SPEED = 200;
+const PLAYER_SPRINT_MULTIPLIER = 1.6;
+
+// 모래폭풍이 부는 구간. 모래 더미를 파헤치면 숨겨진 통로(PyramidScene)가 열린다.
 export class StormScene extends Phaser.Scene {
-  private player!: Player;
+  private playerManager!: PlayerManager;
   private weather!: WeatherManager;
   private popup!: Popup;
 
@@ -21,9 +25,13 @@ export class StormScene extends Phaser.Scene {
 
     this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0xa88a5c).setOrigin(0);
 
-    this.player = new Player(this, this.scale.width / 2, this.scale.height / 2);
+    this.playerManager = new PlayerManager(this, {
+      movement: { walkSpeed: PLAYER_WALK_SPEED, sprintMultiplier: PLAYER_SPRINT_MULTIPLIER },
+    });
+    this.playerManager.spawnLocalPlayer(this.scale.width / 2, this.scale.height / 2);
     this.popup = new Popup(this);
 
+    // 씬에 들어오자마자 모래폭풍 파티클 연출을 켠다.
     this.weather = new WeatherManager(this);
     this.weather.set('sandstorm');
 
@@ -33,13 +41,21 @@ export class StormScene extends Phaser.Scene {
       this.scene.start('PyramidScene');
     });
 
-    this.events.once('shutdown', () => this.weather.destroy());
+    // 씬 종료 시 날씨 파티클과 플레이어를 함께 정리한다.
+    this.events.once('shutdown', () => {
+      this.weather.destroy();
+      this.playerManager.destroy();
+    });
 
     ensureOverlayScenes(this);
   }
 
   update(): void {
-    this.player.update();
-    emitPlayerCompassState(this.player.x, this.player.y, this.player.getFacingAngleDeg());
+    this.playerManager.update();
+
+    const player = this.playerManager.getLocalPlayer();
+    if (!player) return;
+
+    emitPlayerCompassState(player.x, player.y, player.getFacingAngleDeg());
   }
 }

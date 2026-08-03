@@ -6,14 +6,15 @@ export interface PlayerManagerConfig {
 }
 
 /**
- * Facade GameScene talks to instead of constructing Player directly.
- * GameScene stays ignorant of texture setup, physics wiring, and how
- * input/movement get assembled — satisfies "separate player logic from
- * GameScene" and keeps a single responsibility per class: GameScene
- * orchestrates the level, PlayerManager orchestrates players.
+ * 씬이 Player를 직접 생성하지 않고 대신 대화하는 파사드.
+ * 씬은 텍스처 설정, 물리 바디 연결, 입력/이동 시스템이 어떻게 조립되는지
+ * 전혀 몰라도 된다 — "플레이어 로직을 씬에서 분리한다"는 요구를 만족시키면서
+ * 클래스마다 단일 책임을 유지한다: 씬은 레벨을 총괄하고, PlayerManager는
+ * 플레이어(들)를 총괄한다.
  *
- * Keyed internally by player id so a future multiplayer GameScene can call
- * spawn() per connected player without its own contract changing.
+ * 내부적으로 id를 키로 플레이어를 관리하므로, 나중에 멀티플레이어를 지원하는
+ * 씬이 생기더라도 접속한 플레이어마다 spawn()만 호출하면 되고 이 클래스의
+ * 외부 계약은 바뀌지 않는다.
  */
 export class PlayerManager {
   private static readonly LOCAL_PLAYER_ID = 'local';
@@ -36,6 +37,7 @@ export class PlayerManager {
     return player;
   }
 
+  // 현재는 모든 씬이 로컬 플레이어 한 명만 두므로, 고정 id로 spawn()을 감싼 편의 메서드.
   spawnLocalPlayer(x: number, y: number, overrides?: Partial<PlayerConfig>): Player {
     return this.spawn(PlayerManager.LOCAL_PLAYER_ID, x, y, overrides);
   }
@@ -52,6 +54,7 @@ export class PlayerManager {
     this.players.forEach((player) => player.update());
   }
 
+  // 씬 종료 시 호출해 모든 플레이어 인스턴스를 정리(destroy)하고 목록을 비운다.
   destroy(): void {
     this.players.forEach((player) => player.destroy());
     this.players.clear();

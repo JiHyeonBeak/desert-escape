@@ -16,6 +16,8 @@ const BAR_GAP = 6;
 const COMPASS_Y = 90;
 const COMPASS_RADIUS = 40;
 
+// 게임플레이 씬 위에 항상 떠 있는 HUD 오버레이 씬(HP/물/스태미나 바, 나침반, 핫바, 알림).
+// 게임플레이 씬과 직접 참조를 주고받지 않고 EventBus를 통해서만 상태를 전달받는다.
 export class UIScene extends Phaser.Scene {
   private hpBar!: ProgressBar;
   private waterBar!: ProgressBar;
@@ -36,7 +38,7 @@ export class UIScene extends Phaser.Scene {
       width: BAR_WIDTH,
       height: BAR_HEIGHT,
       fillColor: 0xe63946,
-      icon: 'HP',
+      icon: '체력',
     });
 
     this.waterBar = new ProgressBar(this, {
@@ -45,7 +47,7 @@ export class UIScene extends Phaser.Scene {
       width: BAR_WIDTH,
       height: BAR_HEIGHT,
       fillColor: 0x4cc9f0,
-      icon: 'WTR',
+      icon: '수분',
     });
 
     this.staminaBar = new ProgressBar(this, {
@@ -54,7 +56,7 @@ export class UIScene extends Phaser.Scene {
       width: BAR_WIDTH,
       height: BAR_HEIGHT,
       fillColor: 0xffd166,
-      icon: 'STA',
+      icon: '스태미너',
     });
 
     this.compassManager = new CompassManager();
@@ -70,9 +72,11 @@ export class UIScene extends Phaser.Scene {
       width: Math.min(420, this.scale.width - 64),
     });
 
+    // 씬 시작 시점의 스냅샷으로 초기 UI 상태를 맞춘다.
     this.applyStats(PlayerStats.getInstance().getSnapshot());
     this.hotbar.setItems(InventoryManager.getInstance().getItems());
 
+    // 게임플레이 씬에서 벌어지는 상태 변화를 EventBus로 구독해 HUD를 갱신한다.
     EventBus.on(UIEvent.StatsChanged, this.applyStats, this);
     EventBus.on(UIEvent.InventoryChanged, this.hotbar.setItems, this.hotbar);
     EventBus.on(UIEvent.ShowMessage, this.showMessage, this);
@@ -117,6 +121,7 @@ export class UIScene extends Phaser.Scene {
     this.compassManager.removeMarker(id);
   }
 
+  // 화면 크기가 바뀔 때마다 HUD 요소들을 다시 중앙/모서리에 맞춰 배치한다.
   private layout(): void {
     const { width, height } = this.scale;
 
@@ -125,6 +130,7 @@ export class UIScene extends Phaser.Scene {
     this.notification.reposition(width / 2, height - 100);
   }
 
+  // 씬이 종료될 때 이벤트 구독을 해제해 메모리 누수/중복 구독을 막는다.
   private teardown(): void {
     EventBus.off(UIEvent.StatsChanged, this.applyStats, this);
     EventBus.off(UIEvent.InventoryChanged, this.hotbar.setItems, this.hotbar);

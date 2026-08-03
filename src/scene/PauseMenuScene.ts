@@ -4,10 +4,11 @@ import { EventBus } from '../system/EventBus';
 import { PauseMenuEvent } from '../system/PauseMenuEvents';
 import { PauseMenuUI } from '../ui/components/PauseMenuUI';
 
-// The gameplay ("GameScene") keys this menu is allowed to pause/resume.
-// BootScene/MenuScene/EndingScene never launch this scene, so ESC is a no-op there.
+// 게임플레이("GameScene") 씬만 일시정지/재개 대상이 된다.
+// BootScene/MenuScene/EndingScene에서는 이 씬을 launch하지 않으므로 ESC를 눌러도 아무 일도 없다.
 const PAUSABLE_SCENE_KEYS = ['DesertScene', 'RuinsScene', 'StormScene', 'PyramidScene', 'GameScene'];
 
+// ESC로 열고 닫는 일시정지 메뉴 오버레이. 실제 메뉴 목록/버튼은 PauseMenuUI에 위임한다.
 export class PauseMenuScene extends Phaser.Scene {
   private overlay!: Phaser.GameObjects.Rectangle;
   private ui!: PauseMenuUI;
@@ -66,6 +67,7 @@ export class PauseMenuScene extends Phaser.Scene {
   }
 
   private open(): void {
+    // 현재 활성 씬이 일시정지 가능한 게임플레이 씬이 아니면 무시한다.
     const activeKey = GameState.getInstance().currentSceneKey;
     if (!PAUSABLE_SCENE_KEYS.includes(activeKey)) return;
 
@@ -94,6 +96,7 @@ export class PauseMenuScene extends Phaser.Scene {
   }
 
   private handleSave(): void {
+    // 실제 저장 로직은 이 이벤트를 구독하는 쪽(게임플레이 씬 등)에 위임한다.
     EventBus.emit(PauseMenuEvent.SaveGame);
   }
 
@@ -109,6 +112,7 @@ export class PauseMenuScene extends Phaser.Scene {
     this.overlay.setVisible(false);
     this.ui.setVisible(false);
 
+    // 멈춰있던 게임플레이 씬과 HUD를 완전히 정지시키고 타이틀로 돌아간다.
     if (pausedKey) this.scene.stop(pausedKey);
     this.scene.stop('UIScene');
     this.scene.start('MenuScene');

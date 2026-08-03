@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { InventoryManager } from '../system/InventoryManager';
 
+// 인벤토리 아이템 전체 목록을 보여주는 토글형 팝업 창.
 export class Inventory extends Phaser.GameObjects.Container {
   private manager: InventoryManager;
   private slotTexts: Phaser.GameObjects.Text[] = [];
@@ -10,6 +11,7 @@ export class Inventory extends Phaser.GameObjects.Container {
     scene.add.existing(this);
     this.setScrollFactor(0);
     this.setDepth(950);
+    // 기본은 숨김 상태. toggle()로 열고 닫는다.
     this.setVisible(false);
 
     this.manager = InventoryManager.getInstance();
@@ -20,10 +22,12 @@ export class Inventory extends Phaser.GameObjects.Container {
 
   toggle(): void {
     this.setVisible(!this.visible);
+    // 열릴 때마다 최신 인벤토리 상태로 다시 그린다.
     if (this.visible) this.refresh();
   }
 
   refresh(): void {
+    // 이전에 그렸던 텍스트를 모두 지우고 현재 아이템 목록으로 다시 생성한다.
     this.slotTexts.forEach((text) => text.destroy());
     this.slotTexts = [];
 

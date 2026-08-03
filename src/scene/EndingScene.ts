@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GameState } from '../system/GameState';
 import { SaveManager } from '../system/SaveManager';
 
+// 탈출 성공 엔딩 화면. 메뉴로 돌아가면 저장 데이터와 진행 상태를 모두 초기화한다.
 export class EndingScene extends Phaser.Scene {
   constructor() {
     super({ key: 'EndingScene' });
@@ -33,6 +34,7 @@ export class EndingScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
 
     menuButton.on('pointerdown', () => {
+      // 한 회차가 완전히 끝났으므로 다음 플레이를 위해 저장 데이터/진행 상태를 지운다.
       SaveManager.clear();
       GameState.getInstance().reset();
       this.scene.start('MenuScene');

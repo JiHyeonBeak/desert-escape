@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 
+// 화면 중앙에 잠깐 떴다가 자동으로 사라지는 알림 박스 ("숨겨진 통로를 발견했다!" 등).
 export class Popup extends Phaser.GameObjects.Container {
   private box: Phaser.GameObjects.Rectangle;
   private text: Phaser.GameObjects.Text;
@@ -18,8 +19,8 @@ export class Popup extends Phaser.GameObjects.Container {
     this.text = scene.add
       .text(0, 0, '', {
         fontSize: '18px',
-        color: '#ffffff',
         fontFamily: 'Arial',
+        color: '#ffffff',
         align: 'center',
         wordWrap: { width: 320 },
       })
@@ -32,6 +33,7 @@ export class Popup extends Phaser.GameObjects.Container {
     this.text.setText(message);
     this.setVisible(true);
 
+    // duration이 지나면 자동으로 숨긴다. 별도의 닫기 버튼이 없는 알림용 UI.
     this.scene.time.delayedCall(duration, () => this.hide());
   }
 

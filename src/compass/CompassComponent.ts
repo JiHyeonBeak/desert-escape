@@ -13,7 +13,7 @@ export interface CompassComponentConfig {
 
 interface TapeItem {
   key: string;
-  angleDeg: number; // relative angle around the ring; 0 = dead ahead (top)
+  angleDeg: number; // 다이얼을 둘러싼 상대 각도; 0 = 정면(다이얼 맨 위)
   priority: number;
 }
 
@@ -25,9 +25,9 @@ const LABEL_RADIUS_OFFSET = 16;
 const MARKER_RADIUS_INSET = 14;
 const MARKER_ICON_SIZE = 6;
 
-// Cardinals are projected through the same tape pipeline as world markers
-// (fixed bearing instead of a computed one) so there is exactly one
-// placement/spacing/clamping code path for the whole dial.
+// 동서남북 방위도 월드 마커와 동일한 "테이프" 파이프라인(계산된 방위각이 아니라
+// 고정된 방위각)으로 처리한다. 그래야 다이얼 전체에 배치/간격조정/클램핑 로직이
+// 단 하나만 존재하게 된다.
 const CARDINAL_DIRECTIONS: ReadonlyArray<{ label: string; bearingDeg: number }> = [
   { label: 'N', bearingDeg: 0 },
   { label: 'E', bearingDeg: 90 },
@@ -36,11 +36,10 @@ const CARDINAL_DIRECTIONS: ReadonlyArray<{ label: string; bearingDeg: number }> 
 ];
 
 /**
- * Fixed-to-screen circular compass dial. The ring itself never rotates —
- * cardinal letters and world markers move around its circumference as the
- * player turns, with 0° (dead ahead) always at the top. Anything outside
- * the configured viewing angle is culled before it would ever be placed,
- * so no mask is needed to keep content on the ring.
+ * 화면에 고정된 원형 나침반 다이얼. 다이얼 링 자체는 회전하지 않고,
+ * 플레이어가 방향을 바꾸면 방위 글자와 월드 마커들이 그 둘레를 따라 움직인다.
+ * 0°(정면)는 항상 다이얼 맨 위를 가리킨다. 설정된 시야각을 벗어난 항목은
+ * 애초에 배치 계산에서 걸러지므로, 링 안에 내용을 가두기 위한 마스크가 필요 없다.
  */
 export class CompassComponent extends Phaser.GameObjects.Container {
   private readonly manager: CompassManager;
@@ -49,6 +48,8 @@ export class CompassComponent extends Phaser.GameObjects.Container {
   private readonly rotationSpeed: number;
   private readonly markerSpacingDeg: number;
 
+  // 실제 heading(즉시값)이 아니라 화면에 보여줄 값. approach()로 서서히 따라가게 해
+  // 방향이 갑자기 바뀌어도 다이얼이 부드럽게 회전하는 것처럼 보이게 한다.
   private displayHeading = 0;
 
   private readonly cardinalTexts = new Map<string, Phaser.GameObjects.Text>();
@@ -66,8 +67,8 @@ export class CompassComponent extends Phaser.GameObjects.Container {
     const dial = scene.add.circle(0, 0, this.radius, 0x1a1a1a, 0.7).setStrokeStyle(2, 0xffd166, 0.8);
     this.add(dial);
 
-    // Fixed "you are facing this way" indicator — always at the top,
-    // since the dial's own rotation is what the letters/markers convey.
+    // "지금 이 방향을 보고 있다"를 나타내는 고정 표식 — 항상 맨 위에 있다.
+    // 방향 변화는 다이얼 자체가 아니라 글자/마커의 움직임으로 표현되기 때문.
     const facingPointer = scene.add
       .triangle(0, -this.radius - 6, -5, 8, 5, 8, 0, 0, 0xffd166)
       .setOrigin(0.5, 0.5);
@@ -92,6 +93,8 @@ export class CompassComponent extends Phaser.GameObjects.Container {
   }
 
   update(delta: number): void {
+    // 목표 heading(manager가 갖고 있는 실제값)을 향해 이번 프레임에 회전할 수 있는
+    // 최대 각도만큼만 displayHeading을 이동시킨다.
     this.displayHeading = CompassComponent.approach(
       this.displayHeading,
       this.manager.getHeading(),
@@ -103,12 +106,14 @@ export class CompassComponent extends Phaser.GameObjects.Container {
   private refresh(): void {
     const items: TapeItem[] = [];
 
+    // 시야각 안에 들어오는 방위(N/E/S/W)만 표시 대상에 포함시킨다.
     CARDINAL_DIRECTIONS.forEach(({ label, bearingDeg }) => {
       const relative = CompassComponent.relativeAngle(bearingDeg, this.displayHeading);
       if (Math.abs(relative) > this.viewingAngleDeg / 2) return;
       items.push({ key: `cardinal:${label}`, angleDeg: relative, priority: Number.POSITIVE_INFINITY });
     });
 
+    // 보이는 마커 중 시야각 안에 들어오는 것만 골라낸다.
     const visibleMarkers = this.manager
       .getMarkers()
       .filter((marker) => marker.visible)
@@ -130,6 +135,8 @@ export class CompassComponent extends Phaser.GameObjects.Container {
     );
   }
 
+  // 각도순으로 정렬한 뒤, 인접 항목끼리 너무 가까우면 최소 간격만큼 밀어내
+  // 다이얼 위에서 글자/마커가 겹쳐 보이지 않게 한다.
   private applySpacing(items: TapeItem[]): void {
     items.sort((a, b) => a.angleDeg - b.angleDeg);
     for (let i = 1; i < items.length; i++) {
@@ -144,6 +151,7 @@ export class CompassComponent extends Phaser.GameObjects.Container {
   private applyPositions(items: TapeItem[], visibleMarkers: CompassMarker[]): void {
     const angleByKey = new Map(items.map((item) => [item.key, item.angleDeg]));
 
+    // 방위 글자: 시야각 밖으로 나가면 숨기고, 안에 있으면 계산된 위치로 이동.
     CARDINAL_DIRECTIONS.forEach(({ label }) => {
       const text = this.cardinalTexts.get(label)!;
       const angleDeg = angleByKey.get(`cardinal:${label}`);
@@ -156,6 +164,7 @@ export class CompassComponent extends Phaser.GameObjects.Container {
       text.setPosition(x, y);
     });
 
+    // 더 이상 보이지 않게 된 마커의 도형은 제거해 메모리와 화면에 남지 않게 한다.
     const visibleIds = new Set(visibleMarkers.map((marker) => marker.id));
     this.markerShapes.forEach((shape, id) => {
       if (visibleIds.has(id)) return;
@@ -163,6 +172,7 @@ export class CompassComponent extends Phaser.GameObjects.Container {
       this.markerShapes.delete(id);
     });
 
+    // 보이는 마커: 도형이 없으면 새로 만들고, 있으면 재사용하며 위치만 갱신.
     visibleMarkers.forEach((marker) => {
       const angleDeg = angleByKey.get(`marker:${marker.id}`);
       if (angleDeg === undefined) return;
@@ -178,7 +188,7 @@ export class CompassComponent extends Phaser.GameObjects.Container {
     });
   }
 
-  /** relativeAngleDeg=0 (dead ahead) maps to the top of the ring; positive is clockwise. */
+  /** relativeAngleDeg=0(정면)은 다이얼 맨 위에 대응하고, 양수는 시계 방향이다. */
   private toPosition(relativeAngleDeg: number, radius: number): { x: number; y: number } {
     const rad = Phaser.Math.DegToRad(relativeAngleDeg);
     return {
@@ -187,6 +197,7 @@ export class CompassComponent extends Phaser.GameObjects.Container {
     };
   }
 
+  // 마커의 아이콘 종류에 따라 실제로 그릴 Phaser 도형을 생성한다.
   private createMarkerShape(marker: CompassMarker): Phaser.GameObjects.Shape {
     switch (marker.icon) {
       case 'triangle':
@@ -215,12 +226,15 @@ export class CompassComponent extends Phaser.GameObjects.Container {
     }
   }
 
+  // current를 target 쪽으로 최대 maxDelta만큼만 이동시킨다 (부드러운 회전 애니메이션).
+  // 540을 더한 뒤 360으로 나머지 연산하는 것은 -180~180 범위의 최단 회전 방향을 구하기 위함.
   private static approach(current: number, target: number, maxDelta: number): number {
     const diff = ((target - current + 540) % 360) - 180;
     if (Math.abs(diff) <= maxDelta) return CompassComponent.normalize(current + diff);
     return CompassComponent.normalize(current + Math.sign(diff) * maxDelta);
   }
 
+  // 절대 방위각과 현재 heading의 차이를 -180~180 범위의 상대 각도로 변환한다.
   private static relativeAngle(bearingDeg: number, headingDeg: number): number {
     let diff = (bearingDeg - headingDeg) % 360;
     if (diff > 180) diff -= 360;

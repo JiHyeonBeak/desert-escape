@@ -12,23 +12,23 @@ export enum PlayerAnimationState {
 }
 
 /**
- * Extension point for future sprite animation playback. Player depends on
- * this abstraction (Dependency Inversion), not a concrete animation system,
- * so a future AnimationStateMachine can implement it and be passed into the
- * constructor without any change to Player itself.
+ * 앞으로 스프라이트 애니메이션을 재생할 확장 지점. Player는 구체적인 애니메이션
+ * 시스템이 아니라 이 추상화에 의존한다(의존성 역전). 그래서 나중에
+ * AnimationStateMachine이 이 인터페이스를 구현해 생성자에 넘기기만 하면 되고
+ * Player 자체는 전혀 바뀔 필요가 없다.
  */
 export interface AnimationController {
   transitionTo(state: PlayerAnimationState): void;
 }
 
-/** Default used until a real AnimationStateMachine exists. */
+/** 실제 AnimationStateMachine이 생기기 전까지 쓰는 기본값(아무 동작도 하지 않음). */
 export class NullAnimationController implements AnimationController {
   transitionTo(): void {
-    // Intentionally empty: no spritesheet/animations are loaded yet.
+    // 의도적으로 비워둠: 아직 로드된 스프라이트시트/애니메이션이 없다.
   }
 }
 
-/** Extension point for a future Equipment system. */
+/** 앞으로 만들어질 장비 시스템을 위한 확장 지점. */
 export interface PlayerEquipmentSlots {
   tool?: string;
   weapon?: string;
@@ -41,7 +41,7 @@ export interface PlayerConfig {
   readonly animationController?: AnimationController;
 }
 
-/** Extension point for a future SaveManager integration. */
+/** 앞으로 SaveManager와 연동할 때 쓸 확장 지점. */
 export interface PlayerSaveData {
   x: number;
   y: number;
@@ -51,10 +51,12 @@ export interface PlayerSaveData {
 const PLACEHOLDER_TEXTURE_KEY = 'entity-player-placeholder';
 const PLACEHOLDER_SIZE = 32;
 
+// 입력(InputManager) → 이동(MovementSystem) → 스탯(PlayerStatsController)이
+// 계층으로 분리된 신규 플레이어 구현. PlayerManager를 통해서만 생성된다.
 export class Player extends Phaser.Physics.Arcade.Sprite {
   readonly stats: PlayerStatsController;
 
-  /** Extension point: populated once an Equipment system exists. */
+  /** 확장 지점: 장비 시스템이 생기면 채워질 필드. */
   equipment: PlayerEquipmentSlots = {};
 
   private readonly inputProvider: InputProvider;
@@ -62,9 +64,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly animationController: AnimationController;
   private currentAnimationState: PlayerAnimationState = PlayerAnimationState.Idle;
 
-  // Top-down games have no separate "look" input, so facing direction is
-  // derived from the last non-zero movement direction (compass bearing:
-  // 0 = North/up, clockwise). Consumed by the Compass system via GameScene.
+  // 탑다운 게임에는 별도의 "시선" 입력이 없으므로, 바라보는 방향은 마지막으로
+  // 0이 아니었던 이동 방향에서 유도한다(나침반 방위각 기준: 0=북쪽/위, 시계방향).
+  // GameScene을 통해 나침반 시스템이 이 값을 사용한다.
   private facingAngleDeg = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, config: PlayerConfig) {
@@ -92,10 +94,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.facingAngleDeg = Player.velocityToBearing(movement.velocityX, movement.velocityY);
     }
 
-    // Extension point: sprint stamina drain. MovementSystem already reports
-    // isSprinting every frame; a future StaminaSystem hooks in here, e.g.:
+    // 확장 지점: 스프린트 시 스태미나 소모. MovementSystem이 매 프레임
+    // isSprinting 여부를 이미 알려주므로, 나중에 StaminaSystem이 여기에 이렇게 연결하면 된다:
     //   if (movement.isSprinting) this.stats.modify('stamina', -drainPerSecond * (delta / 1000));
-    // Left unimplemented per spec — sprinting does not yet cost stamina.
+    // 사양상 아직 미구현 — 현재는 스프린트해도 스태미나가 줄지 않는다.
 
     this.updateAnimationState(movement.isMoving, movement.isSprinting);
   }
@@ -104,22 +106,23 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.facingAngleDeg;
   }
 
-  /** Extension point for a future InteractionSystem. */
+  /** 확장 지점: 앞으로 만들어질 인터랙션 시스템용. */
   interact(): void {
     this.animationController.transitionTo(PlayerAnimationState.Interact);
   }
 
-  /** Extension point for a future Health system. */
+  /** 확장 지점: 앞으로 만들어질 체력/전투 시스템용. */
   takeDamage(amount: number): void {
     this.stats.modify('hp', -amount);
     this.animationController.transitionTo(PlayerAnimationState.Hurt);
   }
 
-  /** Extension point for a future SaveManager integration. */
+  /** 확장 지점: 앞으로 SaveManager와 연동할 때 사용. */
   toSaveData(): PlayerSaveData {
     return { x: this.x, y: this.y, stats: this.stats.getSnapshot() };
   }
 
+  // 이동/스프린트 상태에 따라 애니메이션 상태를 계산하고, 실제로 바뀌었을 때만 전환을 요청한다.
   private updateAnimationState(isMoving: boolean, isSprinting: boolean): void {
     const next = !isMoving
       ? PlayerAnimationState.Idle
@@ -132,12 +135,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.animationController.transitionTo(next);
   }
 
+  // 속도 벡터를 나침반 방위각(0=북쪽, 시계방향)으로 변환.
+  // 수학 좌표계(동쪽=0, 반시계) → 나침반 좌표계로 바꾸기 위해 +90도 회전 후 정규화한다.
   private static velocityToBearing(vx: number, vy: number): number {
     const angleRad = Math.atan2(vy, vx);
     const angleDeg = (angleRad * 180) / Math.PI;
     return ((angleDeg + 90) % 360 + 360) % 360;
   }
 
+  // 아직 실제 스프라이트 에셋이 없으므로, 코드로 노란 사각형 placeholder
+  // 텍스처를 한 번만 생성해 재사용한다.
   private static ensureTexture(scene: Phaser.Scene): void {
     if (scene.textures.exists(PLACEHOLDER_TEXTURE_KEY)) return;
 
